@@ -52,6 +52,7 @@ nix run nixpkgs#bats -- tests/hooks/                # claude/hooks/*.sh
 ./tests/scooter/emacs-e2e.sh                        # agent-shell -> scooter acp -> fake Scooter
 ./tests/emacs/scroll-nav-run.sh                     # ERT
 ./tests/emacs/kubed-window-run.sh                   # ERT
+./tests/emacs/ollama-agents-run.sh                  # ERT
 
 nix run nixpkgs#bats -- -f "multiline" tests/hooks/tool-output-filter.bats   # single test
 node --test --test-name-pattern "routes" tests/local-llm-mcp/*.test.mjs

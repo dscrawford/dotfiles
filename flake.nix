@@ -82,7 +82,10 @@
           { my.scooter.local.enable = true; }
           # Ollama daemon itself comes from shared/home/ollama.nix; only the
           # GPU package choice is desktop-specific.
-          ({ pkgs, ... }: { services.ollama.package = pkgs.ollama-cuda; })
+          ({ pkgs, config, ... }: {
+            services.ollama.package = pkgs.ollama-cuda;
+            my.ollama.models = [ config.my.llmRouting.defaultModel "gemma4:12b" ];
+          })
           ({ pkgs, config, ... }: {
             home.packages = with gamesonthego.packages.${pkgs.stdenv.hostPlatform.system}; [
               gotg
