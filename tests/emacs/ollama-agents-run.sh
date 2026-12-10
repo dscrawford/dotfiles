@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 nix eval --raw --impure --expr \
-  '(import ./shared/emacs/ollama-agents.nix { pkgs = { opencode = "/test-opencode"; }; })' \
+  '(import ./shared/emacs/ollama-agents.nix { pkgs = { opencode = "/test-opencode"; }; contextLength = 32768; })' \
   > "$tmp/ollama-agents.el"
 OLLAMA_AGENTS_EL="$tmp/ollama-agents.el" \
   emacs -Q --batch -l ert -l tests/emacs/ollama-agents-test.el \

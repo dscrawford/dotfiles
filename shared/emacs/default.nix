@@ -29,7 +29,10 @@ let
     (chunk (import ./python.nix { }))
     ""
     (chunk agentShell.agentShell)
-    (chunk (import ./ollama-agents.nix { inherit pkgs; }))
+    (chunk (import ./ollama-agents.nix {
+      inherit pkgs;
+      contextLength = lib.toInt config.services.ollama.environmentVariables.OLLAMA_CONTEXT_LENGTH;
+    }))
     (chunk (import ./scooter.nix { inherit pkgs config; }))
     ""
     (chunk (import ./pair.nix { }))

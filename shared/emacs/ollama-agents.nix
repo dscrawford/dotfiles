@@ -2,11 +2,13 @@
 # The agent-shell picker's Ollama section: one opencode ACP agent per model the
 # local Ollama server (shared/home/ollama.nix) has pulled, listed after the others.
 # default.el is dynamically bound, so no lambda here may close over a local.
-{ pkgs }:
+{ pkgs, contextLength }:
 
 ''
   (defconst my/ollama-tags-url "http://127.0.0.1:11434/api/tags")
   (defconst my/ollama-models-ttl 30)
+  (defconst my/ollama-context-length ${toString contextLength})
+  (defconst my/ollama-output-limit (/ my/ollama-context-length 4))
 
   (defvar my/ollama--models-cache nil
     "(TIME . MODELS) from the last `my/ollama--fetch-models'.")
@@ -42,6 +44,14 @@
         (cdr my/ollama--models-cache)
       (cdr (setq my/ollama--models-cache (cons (current-time) (my/ollama--fetch-models))))))
 
+  (defun my/ollama--opencode-config (model)
+    "opencode config defaulting to MODEL, sized to Ollama's context so opencode
+compacts before Ollama truncates (it otherwise assumes the model's native window)."
+    `((model . ,(concat "ollama/" model))
+      (provider . ((ollama . ((models . ((,(intern model)
+                                         . ((limit . ((context . ,my/ollama-context-length)
+                                                      (output . ,my/ollama-output-limit)))))))))))))
+
   (defun my/ollama--client (model buffer)
     "An opencode ACP client for BUFFER, defaulting to the local Ollama MODEL."
     (agent-shell--make-acp-client
@@ -49,7 +59,7 @@
      :command-params '("acp")
      :environment-variables
      (list (concat "OPENCODE_CONFIG_CONTENT="
-                   (json-serialize `((model . ,(concat "ollama/" model))))))
+                   (json-serialize (my/ollama--opencode-config model))))
      :context-buffer buffer))
 
   (defun my/ollama--mcp-servers-small-enough-for-local-context ()
