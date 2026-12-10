@@ -32,6 +32,7 @@ let
     (chunk (import ./ollama-agents.nix {
       inherit pkgs;
       contextLength = lib.toInt config.services.ollama.environmentVariables.OLLAMA_CONTEXT_LENGTH;
+      inherit (config.my.ollama) defaultModel;
     }))
     (chunk (import ./scooter.nix { inherit pkgs config; }))
     ""
