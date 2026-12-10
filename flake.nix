@@ -85,6 +85,7 @@
           ({ pkgs, config, ... }: {
             services.ollama.package = pkgs.ollama-cuda;
             my.ollama.models = [ config.my.llmRouting.defaultModel "gemma4:12b" ];
+            my.ollama.defaultModel = "gemma4:12b";
           })
           ({ pkgs, config, ... }: {
             home.packages = with gamesonthego.packages.${pkgs.stdenv.hostPlatform.system}; [

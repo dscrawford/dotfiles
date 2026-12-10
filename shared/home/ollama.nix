@@ -25,9 +25,16 @@ in
     default = [ ];
     example = [ "gemma4:12b" ];
     description = ''
-      Models pulled at login, so they appear in agent-shell's Ollama section.
+      Models pulled at login, so they appear in agent-shell's Ollama model picker.
       Empty by default: each is gigabytes, and most hosts have no GPU for them.
     '';
+  };
+
+  options.my.ollama.defaultModel = lib.mkOption {
+    type = lib.types.nullOr lib.types.str;
+    default = null;
+    example = "gemma4:12b";
+    description = "Model agent-shell's Ollama sessions start on; null means the first pulled.";
   };
 
   config = {
@@ -44,6 +51,7 @@ in
         OLLAMA_FLASH_ATTENTION = "1";
         OLLAMA_KV_CACHE_TYPE = "q8_0";
         OLLAMA_NUM_PARALLEL = "1";
+        OLLAMA_MAX_LOADED_MODELS = "1";
       };
     };
 

@@ -1,14 +1,16 @@
 # shared/emacs/ollama-agents.nix
-# The agent-shell picker's Ollama section: one opencode ACP agent per model the
-# local Ollama server (shared/home/ollama.nix) has pulled, listed after the others.
+# The agent-shell picker's Ollama entry: opencode over the local Ollama server
+# (shared/home/ollama.nix), its model picker listing every pulled model.
 # default.el is dynamically bound, so no lambda here may close over a local.
-{ pkgs, contextLength }:
+{ pkgs, contextLength, defaultModel }:
 
 ''
   (defconst my/ollama-tags-url "http://127.0.0.1:11434/api/tags")
   (defconst my/ollama-models-ttl 30)
   (defconst my/ollama-context-length ${toString contextLength})
   (defconst my/ollama-output-limit (/ my/ollama-context-length 4))
+  (defvar my/ollama-default-model ${if defaultModel == null then "nil" else builtins.toJSON defaultModel}
+    "Model new Ollama sessions start on when it is pulled; else the first pulled.")
 
   (defvar my/ollama--models-cache nil
     "(TIME . MODELS) from the last `my/ollama--fetch-models'.")
@@ -44,47 +46,59 @@
         (cdr my/ollama--models-cache)
       (cdr (setq my/ollama--models-cache (cons (current-time) (my/ollama--fetch-models))))))
 
-  (defun my/ollama--opencode-config (model)
-    "opencode config defaulting to MODEL, sized to Ollama's context so opencode
-compacts before Ollama truncates (it otherwise assumes the model's native window)."
-    `((model . ,(concat "ollama/" model))
-      (provider . ((ollama . ((models . ((,(intern model)
-                                         . ((limit . ((context . ,my/ollama-context-length)
-                                                      (output . ,my/ollama-output-limit)))))))))))))
+  (defun my/ollama--model-limits (model)
+    `(,(intern model) (limit (context . ,my/ollama-context-length)
+                             (output . ,my/ollama-output-limit))))
 
-  (defun my/ollama--client (model buffer)
-    "An opencode ACP client for BUFFER, defaulting to the local Ollama MODEL."
+  (defun my/ollama--opencode-config (models)
+    "opencode config offering only the pulled Ollama MODELS.
+Each is sized to Ollama's context so opencode compacts before Ollama truncates
+(it otherwise assumes the model's native window). build and plan ask before
+edits, shell and fetches; bypass allows everything."
+    `((enabled_providers . ["ollama"])
+      (model . ,(concat "ollama/" (if (member my/ollama-default-model models)
+                                      my/ollama-default-model
+                                    (car models))))
+      (provider (ollama (models . ,(mapcar #'my/ollama--model-limits models))))
+      (permission (edit . "ask") (bash . "ask") (webfetch . "ask"))
+      (agent (bypass (mode . "primary")
+                     (description . "Build without asking for any permission")
+                     (permission (edit . "allow") (bash . "allow") (webfetch . "allow")
+                                 (external_directory . "allow") (doom_loop . "allow"))))))
+
+  (defun my/ollama--client (models buffer)
+    "An opencode ACP client for BUFFER over the pulled Ollama MODELS."
     (agent-shell--make-acp-client
      :command "${pkgs.opencode}/bin/opencode"
      :command-params '("acp")
      :environment-variables
      (list (concat "OPENCODE_CONFIG_CONTENT="
-                   (json-serialize (my/ollama--opencode-config model))))
+                   (json-serialize (my/ollama--opencode-config models))))
      :context-buffer buffer))
 
   (defun my/ollama--mcp-servers-small-enough-for-local-context ()
     (seq-filter (lambda (server) (equal (map-elt server 'name) "emacs-mcp"))
                 agent-shell-mcp-servers))
 
-  (defun my/ollama-agent-config (model)
-    "An agent-shell config running opencode against the local Ollama MODEL."
+  (defun my/ollama-agent-config (models)
+    "An agent-shell config running opencode over the pulled Ollama MODELS."
     (agent-shell-make-agent-config
-     :identifier (intern (concat "ollama-" model))
-     :mode-line-name (concat "Ollama: " model)
-     :buffer-name (concat "Ollama " model)
+     :identifier 'ollama
+     :mode-line-name "Ollama"
+     :buffer-name "Ollama"
      :shell-prompt "Ollama> "
      :shell-prompt-regexp "Ollama> "
      :icon-name "opencode.png"
      :mcp-servers (my/ollama--mcp-servers-small-enough-for-local-context)
-     :client-maker (apply-partially #'my/ollama--client model)))
+     :client-maker (apply-partially #'my/ollama--client models)))
 
   (defun my/ollama-agent-configs ()
-    "`my/ollama--base-agent-configs', then one maker per pulled Ollama model."
+    "`my/ollama--base-agent-configs', then Ollama's when it has pulled a model."
     (append (if (functionp my/ollama--base-agent-configs)
                 (funcall my/ollama--base-agent-configs)
               my/ollama--base-agent-configs)
-            (mapcar (lambda (model) (apply-partially #'my/ollama-agent-config model))
-                    (my/ollama-models))))
+            (when-let* ((models (my/ollama-models)))
+              (list (apply-partially #'my/ollama-agent-config models)))))
 
   (with-eval-after-load 'agent-shell
     (my/guard "ollama-agents"
