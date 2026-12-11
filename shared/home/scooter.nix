@@ -125,6 +125,11 @@ in
         module = {
           scooter = {
             registryPrefix = "ghcr.io/dscrawford/scooter/";
+            # Hosted's Stop hook (KubeServer): ask with AskUserQuestion, never "should I proceed?".
+            agent.hooks.finish-or-ask = {
+              event = "Stop";
+              command = builtins.readFile ./scooter/finish-or-ask.sh;
+            };
             local = { provider = "claude-code"; } // lib.optionalAttrs gh.enable {
               credentials.github = lib.mapAttrs (_: file: { inherit file; })
                 (lib.filterAttrs (_: f: f != null) { private-key = gh.privateKeyFile; token = gh.tokenFile; });
