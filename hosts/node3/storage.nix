@@ -55,14 +55,31 @@ in
       Type = "oneshot";
       RemainAfterExit = true;
     };
-    path = [ pkgs.mdadm pkgs.coreutils ];
-    script = ''
-      for _ in $(seq 1 60); do
-        if mdadm --detail ${a.device} >/dev/null 2>&1; then exit 0; fi
-        mdadm --assemble --scan --uuid=${a.arrayUUID} && exit 0
+    path = [ pkgs.mdadm pkgs.coreutils pkgs.gnugrep ];
+    script = let state = "/sys/block/${baseNameOf a.device}/md/array_state"; in ''
+      running() {
+        [ -r ${state} ] || return 1
+        case "$(cat ${state})" in clear|inactive) return 1 ;; esac
+      }
+      stop_if_inactive() {
+        if [ -e ${a.device} ] && ! running; then mdadm --stop ${a.device} >/dev/null 2>&1 || true; fi
+      }
+      for i in $(seq 1 90); do
+        if running; then
+          mdadm --detail ${a.device} | grep -E 'State :|Active Devices|Failed Devices' || true
+          exit 0
+        fi
+        stop_if_inactive
+        if [ "$i" -le 45 ]; then
+          mdadm --assemble --scan --uuid=${a.arrayUUID} --no-degraded >/dev/null 2>&1 || true
+        else
+          [ "$i" -eq 46 ] && echo "mdadm-assemble-${name}: members still missing after 90s; starting degraded" >&2
+          mdadm --assemble --scan --uuid=${a.arrayUUID} --run >/dev/null 2>&1 || true
+        fi
         sleep 2
       done
-      echo "mdadm-assemble-${name}: array ${a.arrayUUID} did not assemble" >&2
+      stop_if_inactive
+      echo "mdadm-assemble-${name}: array ${a.arrayUUID} did not start" >&2
       exit 1
     '';
   }) arrays // {
