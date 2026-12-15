@@ -24,7 +24,12 @@ node=$(build "pkgs.nodejs")
   nix eval --raw --impure --expr "let pkgs = $pkgs; in (import ./shared/emacs/scooter.nix {
     inherit pkgs;
     config = (pkgs.lib.evalModules {
-      modules = [ ./shared/home/scooter.nix { my.scooter.url = \"\"; } ];
+      modules = [
+        ./shared/home/scooter.nix
+        { my.scooter.url = \"\"; }
+        # Home Manager options scooter-local sets, off here.
+        { options.assertions = pkgs.lib.mkOption { }; options.home = pkgs.lib.mkOption { }; }
+      ];
     }).config;
   })"
 } > "$tmp/scooter.el"
