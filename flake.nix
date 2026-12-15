@@ -80,13 +80,7 @@
         homeModules = [
           ./shared/home ./shared/sway ./shared/gaming.nix ./shared/easyeffects.nix
           { my.scooter.local.enable = true; }
-          # Ollama daemon itself comes from shared/home/ollama.nix; only the
-          # GPU package choice is desktop-specific.
-          ({ pkgs, config, ... }: {
-            services.ollama.package = pkgs.ollama-cuda;
-            my.ollama.models = [ config.my.llmRouting.defaultModel "gemma4:12b" ];
-            my.ollama.defaultModel = "gemma4:12b";
-          })
+          { services.ollama.enable = false; }
           ({ pkgs, config, ... }: {
             home.packages = with gamesonthego.packages.${pkgs.stdenv.hostPlatform.system}; [
               gotg
