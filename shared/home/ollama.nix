@@ -39,7 +39,7 @@ in
 
   config = {
     services.ollama = {
-      enable = true;
+      enable = lib.mkDefault true;
       # Explicit loopback pin so an upstream default change can't widen the
       # unauthenticated API beyond localhost.
       host = "127.0.0.1";

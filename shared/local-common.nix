@@ -17,8 +17,10 @@
   services.tailscale.enable = true;
 
   # Router (192.168.0.1) DHCP hands out its own DNS, whose forwarder is
-  # unreliable — bypass it with public resolvers.
+  # unreliable — bypass it with public resolvers. Parallel A/AAAA queries lose
+  # a reply and stall 5s outside nscd (Proton games time out), so serialize them.
   networking.nameservers = [ "1.1.1.1" "9.9.9.9" ];
+  networking.resolvconf.extraOptions = [ "single-request-reopen" ];
   networking.networkmanager.dns = "none";
 
   boot.supportedFilesystems = [ "ntfs" ];
