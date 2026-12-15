@@ -5,7 +5,7 @@
 {
   home.packages = with pkgs; [
     protontricks
-    python311Packages.protonup-ng
+    protonup-ng
     wine
     winetricks
     lutris
