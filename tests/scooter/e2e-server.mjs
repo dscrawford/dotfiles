@@ -57,6 +57,7 @@ fake.setRoutes(async (req) => {
   const { method, path } = req;
   const kanban = await kanbanRoutes(req);
   if (kanban) return kanban;
+  if (method === "GET" && path === "/version.json") return { json: { version: "1.6.0" } };
   if (method === "GET" && path === "/conversations/old") return { json: { id: "old", title: "Fix the login redirect", status: "running", visibility: "shared" } };
   if (method !== "POST" || path !== "/conversations/old/compact") return undefined;
   fake.append("old", { type: "COMPACTION_MARKER", summary: "s", summarizedTurns: 3, keptRuns: 1, ts: Date.now() });

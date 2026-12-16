@@ -3,27 +3,31 @@
 # `scooter` bridge it drives (`scooter acp`, an ACP agent for agent-shell),
 # which upstream moved to github.com/chadac-me/scooter-cli.
 #
-# Both are pinned to the dscrawford forks. scooter-mode's sync/upstream-main is
-# upstream main plus the fork's Emacs work (kanban boards, browser sign-in,
-# folders, roles, API keys, grants, approval cards, one-shots, versions).
-# scooter-cli's feat/scooter-mode-bridge adds what that Emacs side needs:
-# session list and resume, the model picker, images, pushes and steering,
-# approval cards. Move back to chadac-me once those merge.
+# Both are pinned to the dscrawford forks, synced with Scooter main 2469e13
+# (v1.6.0 + #1600, #1601). scooter-mode's sync/upstream-main is upstream main
+# plus the fork's Emacs work: kanban boards with gates, browser sign-in,
+# folders and retention, roles, API keys, linked accounts, MCP servers,
+# grants, the session view, approval cards and permission asks, one-shots,
+# the model picker, link labels and PR states, diagrams, waiting runs,
+# versions. scooter-cli's feat/scooter-mode-bridge adds what that Emacs side
+# needs: session list and resume, the model picker, images, pushes and
+# steering, approval and permission cards, run status. Move back to chadac-me
+# once those merge.
 { pkgs }:
 
 let
-  version = "0.1.0-unstable-2026-12-15";
+  version = "0.1.0-unstable-2026-12-16";
   src = pkgs.fetchFromGitHub {
     owner = "dscrawford";
     repo = "scooter-mode";
-    rev = "030118029de858a174957968035eec8fbeb378e9";
-    hash = "sha256-j9iFT9mzW/Da8OHZuwL1Vs5hmtXLWagd1xVafOqRKwU=";
+    rev = "0f9e20a1fc512c3be4178445972911fd37e5e0e6";
+    hash = "sha256-35trOK5m+jc/EiEY/grBkD5eZ+DeR5d5z0wXlcvjbYI=";
   };
   bridgeSrc = pkgs.fetchFromGitHub {
     owner = "dscrawford";
     repo = "scooter-cli";
-    rev = "9d1861a33f2d7c48a25bf76c89ad09d8733e22bd";
-    hash = "sha256-8lm/UXBzHDsLWB+H442Sso4OYUMDht6AxwzB/ipf2SM=";
+    rev = "8dde416bc672ec61767a82f93a61707eed5e7982";
+    hash = "sha256-+UZYrbK4oWp+9NP0FZ/WRW1q19PWSMWJ29EQ/4Z8nzI=";
   };
 in
 {
