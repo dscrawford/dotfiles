@@ -36,7 +36,7 @@
       (unless (equal (e2e-kanban-tab-of board) "Kanban") (error "The board isn't in a Kanban tab: %S" (e2e-kanban-tabs)))
       (unless (tab-bar-get-buffer-tab old nil t) (error "The board replaced the shell's tab"))
       (unless (equal (e2e-kanban-card-id) "old") (error "Point is not on the shell's card"))
-      (dolist (s '("Work  2 cards" "Design (1)" "Fix the login redirect" "KANBAN-NOTE · #7 · Agent · just now" "Review (1)" "Pinned"))
+      (dolist (s '("Work  2 cards" "Design (1)" "Fix the login redirect" "KANBAN-NOTE · ● #7 · Agent · just now" "Review (1)" "Pinned"))
         (unless (e2e-has board s) (error "Board lacks %S:\n%s" s (e2e-text board))))
       (scooter-kanban-move-right)
       (unless (equal (e2e-kanban-card-id) "old") (error "Point left the moved card"))
