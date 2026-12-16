@@ -1,27 +1,29 @@
 # shared/emacs/scooter-mode.nix
-# scooter-mode (github.com/chadac-me/scooter-mode): the `scooter` bridge
-# (`scooter acp`, an ACP agent for agent-shell) and its Emacs package, built
-# from one pinned source so the two always match.
+# scooter-mode (github.com/chadac-me/scooter-mode), the Emacs package, and the
+# `scooter` bridge it drives (`scooter acp`, an ACP agent for agent-shell),
+# which upstream moved to github.com/chadac-me/scooter-cli.
 #
-# Pinned to feat/kanban on the dscrawford fork: combined/dcraw (chadac-me#19
-# plus the open PRs #20-#24: mid-session sign-in, Firefox login, answer
-# delivery, sandbox path links, push race), dscrawford#1 (kanban boards),
-# dscrawford#4 (Firefox cookie without the paste prompt), dscrawford#5
-# (oauth2-proxy --cookie-name, which scooter.dcraw.net uses; any browser's
-# cookie jar; one sign-in wait per command), dscrawford#6 (`c` on a
-# board opens an empty conversation instead of asking for a first message)
-# and dscrawford#7-#9 (folds on the board stay put and bear their marks,
-# boards start folded, card statuses roll up to the stage and board headings).
-# Move back to chadac-me once those merge.
+# Both are pinned to the dscrawford forks. scooter-mode's sync/upstream-main is
+# upstream main plus the fork's Emacs work (kanban boards, browser sign-in,
+# folders, roles, API keys, grants, approval cards, one-shots, versions).
+# scooter-cli's feat/scooter-mode-bridge adds what that Emacs side needs:
+# session list and resume, the model picker, images, pushes and steering,
+# approval cards. Move back to chadac-me once those merge.
 { pkgs }:
 
 let
-  version = "0.1.0-unstable-2026-11-12";
+  version = "0.1.0-unstable-2026-12-15";
   src = pkgs.fetchFromGitHub {
     owner = "dscrawford";
     repo = "scooter-mode";
-    rev = "7e970272c280366fed13f122145941ba2c0270de";
-    hash = "sha256-etQJo7WnhulOvVQ6jqDlN91ruQcoz/C3qv6Q2gWG0I0=";
+    rev = "030118029de858a174957968035eec8fbeb378e9";
+    hash = "sha256-j9iFT9mzW/Da8OHZuwL1Vs5hmtXLWagd1xVafOqRKwU=";
+  };
+  bridgeSrc = pkgs.fetchFromGitHub {
+    owner = "dscrawford";
+    repo = "scooter-cli";
+    rev = "9d1861a33f2d7c48a25bf76c89ad09d8733e22bd";
+    hash = "sha256-8lm/UXBzHDsLWB+H442Sso4OYUMDht6AxwzB/ipf2SM=";
   };
 in
 {
@@ -29,7 +31,8 @@ in
 
   bridge = pkgs.buildGoModule {
     pname = "scooter";
-    inherit version src;
+    inherit version;
+    src = bridgeSrc;
     subPackages = [ "cmd/scooter" ];
     vendorHash = null;
     ldflags = [ "-s" "-w" "-X main.version=${version}" ];
