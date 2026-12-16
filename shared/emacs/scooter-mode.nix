@@ -20,13 +20,13 @@ let
   src = pkgs.fetchFromGitHub {
     owner = "dscrawford";
     repo = "scooter-mode";
-    rev = "0f9e20a1fc512c3be4178445972911fd37e5e0e6";
+    rev = "0dc7d8e25c919ce78a8c30d062952e2537066762";
     hash = "sha256-35trOK5m+jc/EiEY/grBkD5eZ+DeR5d5z0wXlcvjbYI=";
   };
   bridgeSrc = pkgs.fetchFromGitHub {
     owner = "dscrawford";
     repo = "scooter-cli";
-    rev = "8dde416bc672ec61767a82f93a61707eed5e7982";
+    rev = "fe87031f6dc928e2dd51068c2477af388f512fa1";
     hash = "sha256-+UZYrbK4oWp+9NP0FZ/WRW1q19PWSMWJ29EQ/4Z8nzI=";
   };
 in

@@ -76,7 +76,7 @@ claude mcp add --scope user local-llm-router -- local-llm-mcp
 
 ![A Scooter conversation loaded into agent-shell](docs/images/scooter-acp/02-history.png)
 
-scooter-mode (pinned in `shared/emacs/scooter-mode.nix`, currently to `combined/dcraw` on
+scooter-mode (pinned in `shared/emacs/scooter-mode.nix`, currently to `sync/upstream-main` on
 the [dscrawford fork](https://github.com/dscrawford/scooter-mode) until chadac-me#20–#24
 merge) is an Emacs package plus `scooter acp`,
 an ACP agent that forwards to a [Scooter](https://github.com/chadac-me/scooter) server.
