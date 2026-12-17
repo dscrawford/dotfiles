@@ -1,0 +1,132 @@
+// Scooter HTTP client. Auth headers come from a shell command (scooter-mode's
+// `scooter-auth-headers-json` via emacsclient), re-run with {retry}=t after an auth wall.
+import { execFile } from "node:child_process";
+
+const REQUEST_TIMEOUT_MS = 30000;
+const HEADERS_TIMEOUT_MS = 30000;
+
+export class ScooterHttpError extends Error {
+  constructor(method, path, status, body) {
+    super(`${method} ${path}: ${status} ${body.slice(0, 300)}`);
+    this.status = status;
+  }
+}
+
+export function readConfig(env) {
+  const url = (env.SCOOTER_URL || "").replace(/\/+$/, "");
+  if (!url) {
+    throw new Error("SCOOTER_URL is not set");
+  }
+  return {
+    url,
+    headersCommand: env.SCOOTER_HEADERS_COMMAND || "",
+    defaultBoard: env.SCOOTER_DEFAULT_BOARD || "",
+    timeoutMs: Number(env.SCOOTER_REQUEST_TIMEOUT_MS) || REQUEST_TIMEOUT_MS,
+  };
+}
+
+export function parseHeaders(raw) {
+  let value;
+  try {
+    value = JSON.parse(raw.trim());
+    if (typeof value === "string") {
+      value = JSON.parse(value);
+    }
+  } catch {
+    throw new Error(`auth headers command printed no JSON (${raw.length} bytes); sign in from Emacs (scooter-auth-browser-login)`);
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("auth headers must be a JSON object");
+  }
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => typeof v === "string"));
+}
+
+function runHeadersCommand(command, retry) {
+  if (!command) {
+    return Promise.resolve({});
+  }
+  return new Promise((resolve, reject) => {
+    execFile("sh", ["-c", command.replaceAll("{retry}", retry ? "t" : "nil")], { timeout: HEADERS_TIMEOUT_MS }, (error, stdout, stderr) => {
+      if (error) {
+        reject(new Error(`auth headers command failed (exit ${error.code ?? error.signal}); is Emacs running with scooter-mode loaded?`));
+        return;
+      }
+      try {
+        resolve(parseHeaders(stdout));
+      } catch (parseError) {
+        reject(parseError);
+      }
+    });
+  });
+}
+
+const LOGIN_PATH = /oauth2|sign_in|signin|login|auth/i;
+
+function isAuthWall(response) {
+  const { status } = response;
+  const html = (response.headers.get("content-type") || "").includes("text/html");
+  if (status === 401) return true;
+  if (status >= 300 && status < 400) return LOGIN_PATH.test(response.headers.get("location") || "");
+  return html && (status === 403 || (status >= 200 && status < 300));
+}
+
+export function createClient(config, { sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  let cached;
+  let refreshing;
+  const headers = (retry) => {
+    if (retry && refreshing) {
+      return refreshing;
+    }
+    if (retry || !cached) {
+      const pending = runHeadersCommand(config.headersCommand, retry);
+      cached = pending;
+      if (retry) {
+        refreshing = pending;
+      }
+      pending
+        .catch(() => {
+          if (cached === pending) cached = undefined;
+        })
+        .finally(() => {
+          if (refreshing === pending) refreshing = undefined;
+        });
+    }
+    return cached;
+  };
+
+  const send = async (method, path, body, headers) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), config.timeoutMs);
+    try {
+      const response = await fetch(`${config.url}${path}`, {
+        method,
+        redirect: "manual",
+        signal: controller.signal,
+        headers: { ...headers, accept: "application/json", ...(body === undefined ? {} : { "content-type": "application/json" }) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const text = await response.text();
+      return { response, text };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const request = async (method, path, body) => {
+    let status;
+    for (const retry of [false, true]) {
+      const { response, text } = await send(method, path, body, await headers(retry));
+      status = response.status;
+      if (isAuthWall(response)) {
+        continue;
+      }
+      if (!response.ok) {
+        throw new ScooterHttpError(method, path, response.status, text);
+      }
+      return text ? JSON.parse(text) : undefined;
+    }
+    throw new Error(`${method} ${path}: ${status}, Scooter wants a sign in; sign in from Emacs (scooter-auth-browser-login) and retry`);
+  };
+
+  return { request, sleep };
+}

@@ -90,6 +90,14 @@ in
         that browser.
       '';
     };
+    mcp.defaultBoard = lib.mkOption {
+      type = lib.types.str;
+      default = "Scooter";
+      description = ''
+        Kanban board scooter-mcp's scooter_delegate_task files new cards on
+        when the caller names none. Empty starts them unfiled.
+      '';
+    };
     cookieName = lib.mkOption {
       type = lib.types.str;
       default = "__Host-scooter_oauth2";
