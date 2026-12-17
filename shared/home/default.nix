@@ -40,6 +40,7 @@ in
     "output-styles/concise.md"
     "rules/common/ruflo-memory.md"
     "rules/common/ruflo-tools.md"
+    "rules/common/scooter-delegation.md"
     "agents/test-scout.md"
     "agents/security-scout.md"
     "agents/performance-scout.md"

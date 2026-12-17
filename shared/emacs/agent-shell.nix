@@ -9,6 +9,13 @@ let
   llmEnvAlist = lib.concatMapStringsSep "\n                       "
     (name: ''((name . "${name}") (value . ${builtins.toJSON config.my.llmRouting.env.${name}}))'')
     (builtins.attrNames config.my.llmRouting.env);
+  scooterMcp = lib.optionalString (config.my.scooter.url != "") ''
+    ((name . "scooter")
+                   (command . "${pkgs.callPackage ../../pkgs/scooter-mcp {}}/bin/scooter-mcp")
+                   (env . (((name . "SCOOTER_URL") (value . ${builtins.toJSON config.my.scooter.url}))
+                           ((name . "SCOOTER_DEFAULT_BOARD") (value . ${builtins.toJSON config.my.scooter.mcp.defaultBoard}))
+                           ((name . "SCOOTER_HEADERS_COMMAND")
+                            (value . ${builtins.toJSON "emacsclient --eval '(scooter-auth-headers-json \"home\" {retry})'"})))))'';
 in
 {
   claudeCodeIde =
@@ -92,7 +99,8 @@ in
               ;; a local stand-in.
               ((name . "local-llm-router")
                (command . "${pkgs.callPackage ../../pkgs/local-llm-mcp {}}/bin/local-llm-mcp")
-               (env . (${llmEnvAlist})))))
+               (env . (${llmEnvAlist})))
+              ${scooterMcp}))
       ;; acp-shutdown kills only the acp process; TERM its whole group or
       ;; the claude + MCP-server children leak (RUFLO_BUG.md).
       (defun my/acp--kill-group (pgid)

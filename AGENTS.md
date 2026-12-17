@@ -49,6 +49,7 @@ nix run nixpkgs#bats -- tests/nix/generators.bats   # generator output pinning
 nix run nixpkgs#bats -- tests/hooks/                # claude/hooks/*.sh
 ./tests/local-llm-mcp/run.sh                        # node --test, Ollama mocked
 ./tests/ruflo-mcp/run.sh                            # node --test, fake MCP server
+./tests/scooter-mcp/run.sh                          # node --test, fake Scooter API
 ./tests/scooter/emacs-e2e.sh                        # agent-shell -> scooter acp -> fake Scooter
 ./tests/emacs/scroll-nav-run.sh                     # ERT
 ./tests/emacs/kubed-window-run.sh                   # ERT
