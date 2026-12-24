@@ -1,6 +1,9 @@
-// Scooter HTTP client. Auth headers come from a shell command (scooter-mode's
-// `scooter-auth-headers-json` via emacsclient), re-run with {retry}=t after an auth wall.
+// Scooter HTTP client. With a personal API key (Settings → API keys) in
+// SCOOTER_API_KEY_FILE it calls the key endpoint at SCOOTER_API_URL. Without one, auth
+// headers come from a shell command (scooter-mode's `scooter-auth-headers-json` via
+// emacsclient), re-run with {retry}=t after an auth wall.
 import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
 
 const REQUEST_TIMEOUT_MS = 30000;
 const HEADERS_TIMEOUT_MS = 30000;
@@ -19,6 +22,8 @@ export function readConfig(env) {
   }
   return {
     url,
+    apiUrl: (env.SCOOTER_API_URL || "").replace(/\/+$/, "") || url,
+    apiKeyFile: env.SCOOTER_API_KEY_FILE || "",
     headersCommand: env.SCOOTER_HEADERS_COMMAND || "",
     defaultBoard: env.SCOOTER_DEFAULT_BOARD || "",
     timeoutMs: Number(env.SCOOTER_REQUEST_TIMEOUT_MS) || REQUEST_TIMEOUT_MS,
@@ -60,6 +65,29 @@ function runHeadersCommand(command, retry) {
   });
 }
 
+// "" when the file is absent or empty, so a machine without a key falls back to the headers command.
+async function readApiKey(file) {
+  if (!file) {
+    return "";
+  }
+  try {
+    return (await readFile(file, "utf8")).trim();
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return "";
+    }
+    throw new Error(`cannot read the API key file ${file} (${error.code})`);
+  }
+}
+
+async function resolveAuth(config, retry) {
+  const key = await readApiKey(config.apiKeyFile);
+  if (key) {
+    return { base: config.apiUrl, headers: { authorization: `Bearer ${key}` }, key: true };
+  }
+  return { base: config.url, headers: await runHeadersCommand(config.headersCommand, retry), key: false };
+}
+
 const LOGIN_PATH = /oauth2|sign_in|signin|login|auth/i;
 
 function isAuthWall(response) {
@@ -73,12 +101,12 @@ function isAuthWall(response) {
 export function createClient(config, { sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   let cached;
   let refreshing;
-  const headers = (retry) => {
+  const auth = (retry) => {
     if (retry && refreshing) {
       return refreshing;
     }
     if (retry || !cached) {
-      const pending = runHeadersCommand(config.headersCommand, retry);
+      const pending = resolveAuth(config, retry);
       cached = pending;
       if (retry) {
         refreshing = pending;
@@ -94,11 +122,11 @@ export function createClient(config, { sleep = (ms) => new Promise((r) => setTim
     return cached;
   };
 
-  const send = async (method, path, body, headers) => {
+  const send = async (method, path, body, { base, headers }) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), config.timeoutMs);
     try {
-      const response = await fetch(`${config.url}${path}`, {
+      const response = await fetch(`${base}${path}`, {
         method,
         redirect: "manual",
         signal: controller.signal,
@@ -114,8 +142,10 @@ export function createClient(config, { sleep = (ms) => new Promise((r) => setTim
 
   const request = async (method, path, body) => {
     let status;
+    let used;
     for (const retry of [false, true]) {
-      const { response, text } = await send(method, path, body, await headers(retry));
+      used = await auth(retry);
+      const { response, text } = await send(method, path, body, used);
       status = response.status;
       if (isAuthWall(response)) {
         continue;
@@ -124,6 +154,9 @@ export function createClient(config, { sleep = (ms) => new Promise((r) => setTim
         throw new ScooterHttpError(method, path, response.status, text);
       }
       return text ? JSON.parse(text) : undefined;
+    }
+    if (used.key) {
+      throw new Error(`${method} ${path}: ${status}, Scooter refused the API key in ${config.apiKeyFile}; create one in Settings → API keys and save it there`);
     }
     throw new Error(`${method} ${path}: ${status}, Scooter wants a sign in; sign in from Emacs (scooter-auth-browser-login) and retry`);
   };

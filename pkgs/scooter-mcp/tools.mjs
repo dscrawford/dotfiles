@@ -154,12 +154,17 @@ async function delegateTask({ config, client }, args) {
   const model = optionalString(args, "model");
 
   let target;
-  if (boardName) {
-    const { boards, placements } = await loadBoards(client);
+  const warnings = [];
+  const loaded = boardName ? await loadBoards(client).catch((error) => {
+    if (error.status !== 404) throw error;
+    warnings.push(`not filed on "${boardName}": this Scooter endpoint serves no kanban boards`);
+  }) : undefined;
+  if (loaded) {
+    const { boards, placements } = loaded;
     const board = findBoard(boards, boardName);
     const stage = findStage(board, optionalString(args, "stage"));
     target = { board, stage, position: await endOfLane(client, board, stage, placements) };
-  } else if (args.stage || description || priority) {
+  } else if (!boardName && (args.stage || description || priority)) {
     throw new InputError("stage, description and priority need a board");
   }
 
@@ -170,7 +175,6 @@ async function delegateTask({ config, client }, args) {
   }
   const path = `/conversations/${enc(id)}`;
   const url = threadUrl(config, id);
-  const warnings = [];
   const attempt = async (what, step) => {
     try {
       await step();

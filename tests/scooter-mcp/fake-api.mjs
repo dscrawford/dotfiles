@@ -1,7 +1,8 @@
 // A fake Scooter HTTP API: the conversation and kanban routes scooter-mcp calls.
 import { createServer } from "node:http";
 
-export async function startFakeApi({ cookie = "session=good" } = {}) {
+// With `apiKey`, it is the key endpoint: routes sit under `prefix` and want the key as a bearer token.
+export async function startFakeApi({ cookie = "session=good", apiKey, prefix = "" } = {}) {
   const state = {
     convs: [],
     folders: [],
@@ -32,8 +33,12 @@ export async function startFakeApi({ cookie = "session=good" } = {}) {
   const route = async (req, res) => {
     const url = new URL(req.url, "http://fake");
     const body = await readBody(req);
-    state.requests.push({ method: req.method, path: url.pathname, body, cookie: req.headers.cookie });
-    if (req.headers.cookie !== cookie) {
+    state.requests.push({ method: req.method, path: url.pathname, body, cookie: req.headers.cookie, authorization: req.headers.authorization });
+    if (apiKey) {
+      if (req.headers.authorization !== `Bearer ${apiKey}`) return json(res, 401, { detail: "invalid API key" });
+      if (!url.pathname.startsWith(`${prefix}/`)) return json(res, 404, { error: "no route" });
+      url.pathname = url.pathname.slice(prefix.length);
+    } else if (req.headers.cookie !== cookie) {
       res.writeHead(302, { location: "/oauth2/sign_in", "content-type": "text/html" });
       res.end("<html>sign in</html>");
       return;
@@ -55,6 +60,7 @@ export async function startFakeApi({ cookie = "session=good" } = {}) {
       return json(res, 200, { id });
     }
     if (key === "GET /folders") return json(res, 200, { folders: state.folders, placements: state.placements });
+    if (apiKey && url.pathname.includes("/contrib-api/")) return json(res, 404, { detail: "Not Found" });
     if (key === "GET /contrib-api/kanban/boards") return json(res, 200, { boards: state.boards });
 
     if (p[0] === "contrib-api" && p[2] === "boards" && p[4] === "cards" && req.method === "POST") {
