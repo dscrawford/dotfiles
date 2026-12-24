@@ -11,11 +11,8 @@ let
     (builtins.attrNames config.my.llmRouting.env);
   scooterMcp = lib.optionalString (config.my.scooter.url != "") ''
     ((name . "scooter")
-                   (command . "${pkgs.callPackage ../../pkgs/scooter-mcp {}}/bin/scooter-mcp")
-                   (env . (((name . "SCOOTER_URL") (value . ${builtins.toJSON config.my.scooter.url}))
-                           ((name . "SCOOTER_DEFAULT_BOARD") (value . ${builtins.toJSON config.my.scooter.mcp.defaultBoard}))
-                           ((name . "SCOOTER_HEADERS_COMMAND")
-                            (value . ${builtins.toJSON "emacsclient --eval '(scooter-auth-headers-json \"home\" {retry})'"})))))'';
+                   (command . "${config.my.scooter.mcp.package}/bin/scooter-mcp")
+                   (env . (((name . "SCOOTER_URL") (value . ${builtins.toJSON config.my.scooter.url})))))'';
 in
 {
   claudeCodeIde =

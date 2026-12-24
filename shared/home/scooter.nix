@@ -6,6 +6,13 @@
 let
   cfg = config.my.scooter;
   gh = cfg.local.github;
+  mcpDefaults = {
+    SCOOTER_URL = cfg.url;
+    SCOOTER_API_URL = cfg.apiUrl;
+    SCOOTER_API_KEY_FILE = cfg.mcp.apiKeyFile;
+    SCOOTER_DEFAULT_BOARD = cfg.mcp.defaultBoard;
+    SCOOTER_HEADERS_COMMAND = "emacsclient --eval '(scooter-auth-headers-json \"home\" {retry})'";
+  };
 in
 {
   options.my.scooter = {
@@ -90,6 +97,37 @@ in
         that browser.
       '';
     };
+    apiUrl = lib.mkOption {
+      type = lib.types.str;
+      default = "https://scooter-hooks.dcraw.net/webhooks/agent-api/v1";
+      description = ''
+        Where a personal API key is accepted (the apikeys contrib's endpoint on
+        the webhooks host); scooter-mcp calls it when mcp.apiKeyFile holds a key.
+      '';
+    };
+    mcp.apiKeyFile = lib.mkOption {
+      type = lib.types.str;
+      default = "${config.xdg.configHome}/scooter/api-key";
+      description = ''
+        File holding a key from Scooter's Settings → API keys (read and write).
+        With it scooter-mcp needs neither Emacs nor a browser session; while
+        the file is absent it signs in through scooter-mode.
+      '';
+    };
+    mcp.package = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      description = "scooter-mcp with this module's settings as its defaults; on PATH when url is set.";
+      default = pkgs.writeShellApplication {
+        name = "scooter-mcp";
+        text = ''
+          ${lib.concatStrings (lib.mapAttrsToList (name: value: ''
+            [ -n "''${${name}+set}" ] || export ${name}=${lib.escapeShellArg value}
+          '') mcpDefaults)}
+          exec ${pkgs.callPackage ../../pkgs/scooter-mcp { }}/bin/scooter-mcp "$@"
+        '';
+      };
+    };
     mcp.defaultBoard = lib.mkOption {
       type = lib.types.str;
       default = "Scooter";
@@ -110,9 +148,11 @@ in
     };
   };
 
+  config = lib.mkMerge [
+  (lib.mkIf (cfg.url != "") { home.packages = [ cfg.mcp.package ]; })
   # The fork's images: its CI publishes every tag its main renders to its own
   # ghcr, while the default prefix (chadac-me) lacks the ones the fork changed.
-  config = lib.mkIf cfg.local.enable {
+  (lib.mkIf cfg.local.enable {
     assertions = lib.optionals gh.enable [
       {
         assertion = (gh.privateKeyFile != null) != (gh.tokenFile != null);
@@ -160,5 +200,6 @@ in
         };
       })
     ];
-  };
+  })
+  ];
 }

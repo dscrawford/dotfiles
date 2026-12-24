@@ -68,6 +68,12 @@ ollama pull qwen3-coder:30b
 claude mcp add --scope user local-llm-router -- local-llm-mcp
 ```
 
+`scooter-mcp` (delegates tasks to Scooter and reads its boards) is on PATH wherever
+`my.scooter.url` is set, and the CLI needs `claude mcp add --scope user scooter -- scooter-mcp`.
+It signs in with a personal API key: create one in Scooter's Settings → API keys (read and
+write) and save it, mode 600, to `~/.config/scooter/api-key` (`my.scooter.mcp.apiKeyFile`).
+Without that file it asks Emacs (scooter-mode) for a browser session.
+
 `my.llmRouting` (`shared/home/llm-routing.nix`) defaults to `qwen3-coder:30b` with empty
 `overrides`, so only explicit `local_model_run` calls run locally. Usage is in
 `claude/skills/local-llm-routing/`, and the tests are in `tests/local-llm-mcp/run.sh`.
