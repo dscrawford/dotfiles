@@ -478,6 +478,7 @@
         "nix-darwin": "nix-darwin",
         "nixpkgs": "nixpkgs",
         "scooter": "scooter",
+        "scooter-shared-store": "scooter-shared-store",
         "sops-nix": "sops-nix"
       }
     },
@@ -500,6 +501,23 @@
       },
       "original": {
         "owner": "dscrawford",
+        "repo": "scooter",
+        "type": "github"
+      }
+    },
+    "scooter-shared-store": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798571428,
+        "narHash": "sha256-5KgupgXSJqJzA/A1CZbkNB3bfRbFlrH2Rctbnye6ESM=",
+        "owner": "dscrawford",
+        "repo": "scooter",
+        "rev": "e9d9beba1e4553c16f8a1e4577edb0c7893e9a44",
+        "type": "github"
+      },
+      "original": {
+        "owner": "dscrawford",
+        "ref": "feat/shared-nix-store-v2",
         "repo": "scooter",
         "type": "github"
       }

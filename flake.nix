@@ -30,6 +30,11 @@
     # No nixpkgs follows: scooter-local pulls the published images, whose tags
     # are hashes over scooter's own nixpkgs.
     scooter.url = "github:dscrawford/scooter";
+    # Trial: node half of scooter.sandbox.sharedStore, on node2 only; just the module file.
+    scooter-shared-store = {
+      url = "github:dscrawford/scooter/feat/shared-nix-store-v2";
+      flake = false;
+    };
     everything-claude-code = {
       url = "github:affaan-m/everything-claude-code";
       flake = false;
@@ -40,7 +45,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, home-manager, sops-nix, nix-darwin, darwin-emacs, lsfg-vk-flake, gamesonthego, scooter, everything-claude-code, cli-anything }:
+  outputs = { self, nixpkgs, home-manager, sops-nix, nix-darwin, darwin-emacs, lsfg-vk-flake, gamesonthego, scooter, scooter-shared-store, everything-claude-code, cli-anything }:
   let
     builders = import ./lib {
       inherit nixpkgs home-manager sops-nix nix-darwin darwin-emacs scooter
@@ -67,7 +72,11 @@
         ip = "192.168.0.2";
         extraModules = [ ./hosts/node1/tailnet-ingress.nix ];
       };
-      node2 = kubeNode { hostname = "node2"; ip = "192.168.0.4"; };
+      node2 = kubeNode {
+        hostname = "node2";
+        ip = "192.168.0.4";
+        extraModules = [ (import ./hosts/node2/scooter-shared-store.nix { inherit scooter-shared-store; }) ];
+      };
       node3 = kubeNode {
         hostname = "node3";
         ip = "192.168.0.6";
