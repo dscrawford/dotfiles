@@ -4,8 +4,9 @@ The `scooter` MCP server (`mcp__scooter__*`, load via ToolSearch when deferred)
 hands work to a Scooter agent that runs in its own sandbox, files it as a card
 on the kanban board, and keeps going after this session ends.
 
-It signs in with the personal API key in `~/.config/scooter/api-key` (Scooter's
-Settings → API keys), or through Emacs while that file is absent. A key reaches
+It signs in only with the personal API key in `~/.config/scooter/api-key`
+(Scooter's Settings → API keys) and needs no Emacs. If a tool says the file is
+missing, ask the user to create a key and save it there. A key reaches
 only the owner's conversations and can't approve anything: approvals stay in
 the web UI. If a tool reports the key was refused, tell the user to make a new
 one; never print the file.
