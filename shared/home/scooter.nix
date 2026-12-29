@@ -11,7 +11,6 @@ let
     SCOOTER_API_URL = cfg.apiUrl;
     SCOOTER_API_KEY_FILE = cfg.mcp.apiKeyFile;
     SCOOTER_DEFAULT_BOARD = cfg.mcp.defaultBoard;
-    SCOOTER_HEADERS_COMMAND = "emacsclient --eval '(scooter-auth-headers-json \"home\" {retry})'";
   };
 in
 {
@@ -102,7 +101,8 @@ in
       default = "https://scooter-hooks.dcraw.net/webhooks/agent-api/v1";
       description = ''
         Where a personal API key is accepted (the apikeys contrib's endpoint on
-        the webhooks host); scooter-mcp calls it when mcp.apiKeyFile holds a key.
+        the webhooks host); scooter-mcp sends every request there with the key
+        in mcp.apiKeyFile.
       '';
     };
     mcp.apiKeyFile = lib.mkOption {
@@ -110,8 +110,8 @@ in
       default = "${config.xdg.configHome}/scooter/api-key";
       description = ''
         File holding a key from Scooter's Settings → API keys (read and write).
-        With it scooter-mcp needs neither Emacs nor a browser session; while
-        the file is absent it signs in through scooter-mode.
+        scooter-mcp signs in with it alone, without Emacs or a browser session,
+        and fails naming this file while it is absent or empty.
       '';
     };
     mcp.package = lib.mkOption {

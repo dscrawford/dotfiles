@@ -201,13 +201,13 @@
     (should (equal (mapcar #'car (map-nested-elt config '(provider ollama models)))
                    '(a\"b\\c)))))
 
-(ert-deftest ollama-agent-config-offers-only-emacs-mcp ()
+(ert-deftest ollama-agent-config-offers-only-scooter ()
   (my/test--load nil)
   (let ((agent-shell-mcp-servers '(((name . "ruflo") (command . "ruflo-mcp"))
-                                   ((name . "emacs-mcp") (command . "npx"))
+                                   ((name . "scooter") (command . "scooter-mcp"))
                                    ((name . "web-search") (command . "npx")))))
     (should (equal (plist-get (my/ollama-agent-config '("m")) :mcp-servers)
-                   '(((name . "emacs-mcp") (command . "npx"))))))
+                   '(((name . "scooter") (command . "scooter-mcp"))))))
   (let ((agent-shell-mcp-servers '(((name . "ruflo")))))
     (should-not (plist-get (my/ollama-agent-config '("m")) :mcp-servers))))
 
