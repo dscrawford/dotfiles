@@ -94,7 +94,7 @@ in
     (pkgs.callPackage ../../pkgs/claude-agent-acp {})
     (pkgs.callPackage ../../pkgs/local-llm-mcp {})
     gemini-cli
-    nodejs  # npx, for emacs-mcp-server
+    nodejs  # npx, for the web-search MCP server
 
     # Business / Productivity CLIs
     jira-cli-go

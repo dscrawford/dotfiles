@@ -77,7 +77,7 @@ edits, shell and fetches; bypass allows everything."
      :context-buffer buffer))
 
   (defun my/ollama--mcp-servers-small-enough-for-local-context ()
-    (seq-filter (lambda (server) (equal (map-elt server 'name) "emacs-mcp"))
+    (seq-filter (lambda (server) (equal (map-elt server 'name) "scooter"))
                 agent-shell-mcp-servers))
 
   (defun my/ollama-agent-config (models)

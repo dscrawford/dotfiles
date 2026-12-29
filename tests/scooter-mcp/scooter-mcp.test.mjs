@@ -9,44 +9,35 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { parseHeaders, readConfig, createClient } from "../../pkgs/scooter-mcp/client.mjs";
+import { readConfig, createClient } from "../../pkgs/scooter-mcp/client.mjs";
 import { lastReply } from "../../pkgs/scooter-mcp/history.mjs";
 import { handleToolCall, TOOL_DEFS } from "../../pkgs/scooter-mcp/tools.mjs";
 import { startFakeApi, addBoard } from "./fake-api.mjs";
 
 const SERVER_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../pkgs/scooter-mcp/server.mjs");
-const COOKIE = "session=good";
-const headersCommand = (cookie = COOKIE) => `printf '%s' '${JSON.stringify({ Cookie: cookie })}'`;
+const API_KEY = "sct_test";
+const KEY_PREFIX = "/webhooks/agent-api/v1";
+const UI_URL = "https://ui.example";
 const noSleep = async () => {};
 
-async function setup(t, { cookie } = {}) {
-  const api = await startFakeApi({ cookie: COOKIE });
+async function setup(t, { written = API_KEY, defaultBoard } = {}) {
+  const api = await startFakeApi({ apiKey: API_KEY, prefix: KEY_PREFIX });
   t.after(() => api.close());
-  const config = readConfig({ SCOOTER_URL: api.url, SCOOTER_HEADERS_COMMAND: headersCommand(cookie) });
-  const client = createClient(config, { sleep: noSleep });
-  return { api, config, client };
+  const dir = await mkdtemp(path.join(os.tmpdir(), "scooter-mcp-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const keyFile = path.join(dir, "api-key");
+  if (written !== null) await writeFile(keyFile, `${written}\n`);
+  const env = {
+    SCOOTER_URL: UI_URL,
+    SCOOTER_API_URL: `${api.url}${KEY_PREFIX}`,
+    SCOOTER_API_KEY_FILE: keyFile,
+    ...(defaultBoard ? { SCOOTER_DEFAULT_BOARD: defaultBoard } : {}),
+  };
+  const config = readConfig(env);
+  return { api, env, config, keyFile, client: createClient(config, { sleep: noSleep }) };
 }
 
 const text = (result) => result.content[0].text;
-
-test("parseHeaders", async (t) => {
-  const cases = [
-    ["plain JSON", '{"Cookie":"a=b"}', { Cookie: "a=b" }],
-    ["elisp-printed string", '"{\\"Cookie\\":\\"a=b\\"}"\n', { Cookie: "a=b" }],
-    ["drops non-string values", '{"Cookie":"a=b","X":1}', { Cookie: "a=b" }],
-  ];
-  for (const [name, raw, want] of cases) {
-    await t.test(name, () => assert.deepEqual(parseHeaders(raw), want));
-  }
-  await t.test("rejects non-objects", () => assert.throws(() => parseHeaders("[1]"), /JSON object/));
-  await t.test("rejects garbage", () => assert.throws(() => parseHeaders("nil"), /headers/));
-  await t.test("never echoes what the command printed", () => {
-    assert.throws(
-      () => parseHeaders('"{\\"Cookie\\":\\"__Host-x=SECRET'),
-      (error) => !error.message.includes("SECRET"),
-    );
-  });
-});
 
 test("readConfig", async (t) => {
   await t.test("requires a URL", () => assert.throws(() => readConfig({}), /SCOOTER_URL/));
@@ -80,82 +71,38 @@ test("lastReply", async (t) => {
   await t.test("empty when there is no reply", () => assert.equal(lastReply([]), ""));
 });
 
-test("auth wall retries once with fresh headers, then fails", async (t) => {
-  const { api } = await setup(t);
-  const config = readConfig({
-    SCOOTER_URL: api.url,
-    SCOOTER_HEADERS_COMMAND: `if [ {retry} = t ]; then printf '%s' '{"Cookie":"${COOKIE}"}'; else printf '%s' '{"Cookie":"stale"}'; fi`,
-  });
-  assert.deepEqual(await createClient(config).request("GET", "/conversations"), []);
-  const cookies = api.state.requests.map((r) => r.cookie);
-  assert.deepEqual(cookies, ["stale", COOKIE]);
-  const bad = readConfig({ SCOOTER_URL: api.url, SCOOTER_HEADERS_COMMAND: headersCommand("nope") });
-  await assert.rejects(createClient(bad).request("GET", "/conversations"), /sign in/i);
-});
-
-test("a gateway error is not an auth wall and is not replayed", async (t) => {
-  const { api, client } = await setup(t);
-  api.state.convs.push({ id: "c1", title: "Fix", status: "running" });
-  api.state.failures = { "POST /messages": { status: 504, html: true } };
-  await assert.rejects(client.request("POST", "/conversations/c1/messages", { text: "hi" }), /504/);
-  assert.equal(api.state.requests.filter((r) => r.path.endsWith("/messages")).length, 1);
-});
-
-test("concurrent requests share one headers command run", async (t) => {
-  const api = await startFakeApi({ cookie: COOKIE });
-  t.after(() => api.close());
-  const counter = path.join(path.dirname(fileURLToPath(import.meta.url)), `.headers-runs-${process.pid}`);
-  t.after(async () => (await import("node:fs/promises")).rm(counter, { force: true }));
-  const config = readConfig({
-    SCOOTER_URL: api.url,
-    SCOOTER_HEADERS_COMMAND: `echo x >> ${counter}; printf '%s' '{"Cookie":"${COOKIE}"}'`,
-  });
-  const client = createClient(config);
-  await Promise.all([client.request("GET", "/conversations"), client.request("GET", "/folders"), client.request("GET", "/conversations")]);
-  const runs = (await (await import("node:fs/promises")).readFile(counter, "utf8")).trim().split("\n");
-  assert.equal(runs.length, 1);
-});
-
-const API_KEY = "sct_test";
-const KEY_PREFIX = "/webhooks/agent-api/v1";
-
-async function keySetup(t, written = API_KEY) {
-  const api = await startFakeApi({ apiKey: API_KEY, prefix: KEY_PREFIX });
-  t.after(() => api.close());
-  const dir = await mkdtemp(path.join(os.tmpdir(), "scooter-mcp-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
-  const keyFile = path.join(dir, "api-key");
-  if (written !== undefined) await writeFile(keyFile, `${written}\n`);
-  const config = readConfig({
-    SCOOTER_URL: "https://ui.example",
-    SCOOTER_API_URL: `${api.url}${KEY_PREFIX}`,
-    SCOOTER_API_KEY_FILE: keyFile,
-    SCOOTER_HEADERS_COMMAND: "exit 7",
-  });
-  return { api, config, keyFile, client: createClient(config, { sleep: noSleep }) };
-}
-
-test("an API key file sends a bearer token to the key endpoint, without the headers command", async (t) => {
-  const { api, config, client } = await keySetup(t);
+test("the API key goes as a bearer token to the key endpoint", async (t) => {
+  const { api, config, client } = await setup(t);
   api.state.convs.push({ id: "c1", title: "Fix", status: "running", lastActivityAt: 1 });
   const listed = await handleToolCall({ config, client }, "scooter_list_conversations", {});
   assert.match(text(listed), /Fix/);
-  assert.deepEqual(api.state.requests.map((r) => [r.path, r.authorization, r.cookie]), [[`${KEY_PREFIX}/conversations`, `Bearer ${API_KEY}`, undefined]]);
+  assert.deepEqual(api.state.requests.map((r) => [r.path, r.authorization]), [[`${KEY_PREFIX}/conversations`, `Bearer ${API_KEY}`]]);
   const shown = await handleToolCall({ config, client }, "scooter_get_conversation", { id: "c1" });
   assert.match(text(shown), /url: https:\/\/ui\.example\/\?thread=c1/);
 });
 
-test("with an API key and no kanban routes, a task starts unfiled with a warning", async (t) => {
-  const { api, config, client } = await keySetup(t);
-  const result = await handleToolCall({ config: { ...config, defaultBoard: "Scooter" }, client }, "scooter_delegate_task", { title: "T", task: "do it", priority: "high" });
-  assert.equal(result.isError, false);
-  assert.match(text(result), /warning: not filed on "Scooter"/);
-  assert.deepEqual(api.state.messages, [{ id: "conv-1", text: "do it" }]);
-  assert.equal(api.state.convs[0].title, "T");
+test("a missing or empty key file fails before any request, naming the file", async (t) => {
+  for (const [name, written] of [["missing", null], ["empty", ""]]) {
+    await t.test(name, async (t) => {
+      const { api, keyFile, client } = await setup(t, { written });
+      await assert.rejects(client.request("GET", "/conversations"), (error) => {
+        assert.ok(error.message.includes(keyFile), error.message);
+        assert.match(error.message, /Settings → API keys/);
+        return true;
+      });
+      assert.equal(api.state.requests.length, 0);
+      await writeFile(keyFile, API_KEY);
+      assert.deepEqual(await client.request("GET", "/conversations"), []);
+    });
+  }
+  await t.test("unset", async () => {
+    const client = createClient(readConfig({ SCOOTER_URL: UI_URL }));
+    await assert.rejects(client.request("GET", "/conversations"), /SCOOTER_API_KEY_FILE is not set.*Settings → API keys/);
+  });
 });
 
 test("a refused API key is re-read once, then names the key file and never the key", async (t) => {
-  const { api, keyFile, client } = await keySetup(t, "sct_revoked");
+  const { api, keyFile, client } = await setup(t, { written: "sct_revoked" });
   await assert.rejects(client.request("GET", "/conversations"), (error) => {
     assert.match(error.message, /refused the API key/);
     assert.ok(error.message.includes(keyFile));
@@ -167,17 +114,19 @@ test("a refused API key is re-read once, then names the key file and never the k
   assert.deepEqual(await client.request("GET", "/conversations"), []);
 });
 
-test("without an API key file the headers command still signs requests", async (t) => {
-  const api = await startFakeApi({ cookie: COOKIE });
-  t.after(() => api.close());
-  const config = readConfig({
-    SCOOTER_URL: api.url,
-    SCOOTER_API_URL: "http://127.0.0.1:9/unused",
-    SCOOTER_API_KEY_FILE: path.join(os.tmpdir(), `scooter-mcp-missing-${process.pid}`),
-    SCOOTER_HEADERS_COMMAND: headersCommand(),
-  });
-  assert.deepEqual(await createClient(config).request("GET", "/conversations"), []);
-  assert.equal(api.state.requests[0].cookie, COOKIE);
+test("an HTML auth wall in front of the key endpoint counts as a refusal", async (t) => {
+  const { api, client } = await setup(t);
+  api.state.failures = { "GET /conversations": { status: 200, html: true } };
+  await assert.rejects(client.request("GET", "/conversations"), /refused the API key/);
+  assert.equal(api.state.requests.length, 2);
+});
+
+test("a gateway error is not an auth wall and is not replayed", async (t) => {
+  const { api, client } = await setup(t);
+  api.state.convs.push({ id: "c1", title: "Fix", status: "running" });
+  api.state.failures = { "POST /messages": { status: 504, html: true } };
+  await assert.rejects(client.request("POST", "/conversations/c1/messages", { text: "hi" }), /504/);
+  assert.equal(api.state.requests.filter((r) => r.path.endsWith("/messages")).length, 1);
 });
 
 test("tool definitions declare required inputs", () => {
@@ -194,7 +143,7 @@ test("tool definitions declare required inputs", () => {
   assert.deepEqual(delegate.inputSchema.required, ["title", "task"]);
 });
 
-test("scooter_delegate_task", async (t) => {
+test("scooter_delegate_task files on the board through the API key", async (t) => {
   await t.test("files a card at the end of the board's first stage", async (t) => {
     const { api, config, client } = await setup(t);
     addBoard(api.state, { id: "b1", name: "Scooter", stages: [{ id: "s-design", name: "Design" }, { id: "s-done", name: "Done" }] });
@@ -217,16 +166,17 @@ test("scooter_delegate_task", async (t) => {
     assert.equal(api.state.details[id].description, "Done when a PR is up.");
     assert.equal(api.state.convs.find((c) => c.id === id).title, "Fix the leak");
     assert.deepEqual(api.state.messages, [{ id, text: "Investigate and fix." }]);
-    assert.match(text(result), new RegExp(`${api.url}/\\?thread=${id}`));
+    assert.match(text(result), new RegExp(`${UI_URL}/\\?thread=${id}`));
     assert.match(text(result), /Scooter \/ Design/);
+    assert.ok(api.state.requests.every((r) => r.authorization === `Bearer ${API_KEY}` && r.path.startsWith(`${KEY_PREFIX}/`)));
+    assert.ok(api.state.requests.some((r) => r.method === "PUT" && r.path === `${KEY_PREFIX}/conversations/${id}/contrib-api/kanban/card`));
+    assert.ok(api.state.requests.some((r) => r.path === `${KEY_PREFIX}/contrib-api/kanban/boards`));
   });
 
   await t.test("uses the default board and a named stage", async (t) => {
-    const api = await startFakeApi({ cookie: COOKIE });
-    t.after(() => api.close());
+    const { api, config, client } = await setup(t, { defaultBoard: "Scooter" });
     addBoard(api.state, { id: "b1", name: "Scooter", stages: [{ id: "s1", name: "Design" }, { id: "s2", name: "In progress" }] });
-    const config = readConfig({ SCOOTER_URL: api.url, SCOOTER_HEADERS_COMMAND: headersCommand(), SCOOTER_DEFAULT_BOARD: "Scooter" });
-    const result = await handleToolCall({ config, client: createClient(config, { sleep: noSleep }) }, "scooter_delegate_task", {
+    const result = await handleToolCall({ config, client }, "scooter_delegate_task", {
       title: "T",
       task: "Do it",
       stage: "in progress",
@@ -244,11 +194,9 @@ test("scooter_delegate_task", async (t) => {
   });
 
   await t.test("an empty board overrides the default and starts it unfiled", async (t) => {
-    const api = await startFakeApi({ cookie: COOKIE });
-    t.after(() => api.close());
+    const { api, config, client } = await setup(t, { defaultBoard: "Scooter" });
     addBoard(api.state, { id: "b1", name: "Scooter", stages: [{ id: "s1", name: "Design" }] });
-    const config = readConfig({ SCOOTER_URL: api.url, SCOOTER_HEADERS_COMMAND: headersCommand(), SCOOTER_DEFAULT_BOARD: "Scooter" });
-    const result = await handleToolCall({ config, client: createClient(config, { sleep: noSleep }) }, "scooter_delegate_task", {
+    const result = await handleToolCall({ config, client }, "scooter_delegate_task", {
       title: "T",
       task: "Do it",
       board: "",
@@ -373,11 +321,10 @@ test("an HTTP failure becomes a tool error, not a crash", async (t) => {
 });
 
 test("stdio: initialize, tools/list, tools/call", async (t) => {
-  const api = await startFakeApi({ cookie: COOKIE });
-  t.after(() => api.close());
+  const { api, env } = await setup(t);
   api.state.convs.push({ id: "c1", title: "Fix", status: "running", lastActivityAt: 1 });
   const child = spawn(process.execPath, [SERVER_PATH], {
-    env: { ...process.env, SCOOTER_URL: api.url, SCOOTER_HEADERS_COMMAND: headersCommand() },
+    env: { ...process.env, ...env },
     stdio: ["pipe", "pipe", "inherit"],
   });
   t.after(() => child.kill());

@@ -79,9 +79,6 @@ in
             '(((name . "ruflo")
                (command . "ruflo-mcp")
                (args . ()))
-              ((name . "emacs-mcp")
-               (command . "npx")
-               (args . ("-y" "@keegancsmith/emacs-mcp-server")))
               ;; Version pinned so npx serves it from cache rather than
               ;; re-checking the registry on every session start.
               ((name . "web-search")
