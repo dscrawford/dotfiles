@@ -22,11 +22,6 @@
       url = "github:pabloaul/lsfg-vk-flake/main";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # gotg/gotg-ui only; the importer and proxy images are the cluster's.
-    gamesonthego = {
-      url = "github:dscrawford/GamesOnTheGo";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     # No nixpkgs follows: scooter-local pulls the published images, whose tags
     # are hashes over scooter's own nixpkgs.
     scooter.url = "github:dscrawford/scooter";
@@ -40,7 +35,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, home-manager, sops-nix, nix-darwin, darwin-emacs, lsfg-vk-flake, gamesonthego, scooter, everything-claude-code, cli-anything }:
+  outputs = { self, nixpkgs, home-manager, sops-nix, nix-darwin, darwin-emacs, lsfg-vk-flake, scooter, everything-claude-code, cli-anything }:
   let
     builders = import ./lib {
       inherit nixpkgs home-manager sops-nix nix-darwin darwin-emacs scooter
@@ -81,11 +76,9 @@
           ./shared/home ./shared/sway ./shared/gaming.nix ./shared/easyeffects.nix
           { my.scooter.local.enable = true; }
           { services.ollama.enable = false; }
-          ({ pkgs, config, ... }: {
-            home.packages = with gamesonthego.packages.${pkgs.stdenv.hostPlatform.system}; [
-              gotg
-              gotg-ui
-            ];
+          # No gotg or gotg-ui here: GOTG runs from its library (nix run gotg#ui,
+          # Steam's entry), and a profile's copy kept starting a months-old danstick.
+          ({ config, ... }: {
             nix.settings.netrc-file = "${config.xdg.configHome}/gotg/netrc";
           })
         ];
